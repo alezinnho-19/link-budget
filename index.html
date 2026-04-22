@@ -1,0 +1,1203 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SES-17 Uplink Link Budget Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e14;
+    --surface: #111722;
+    --surface2: #1a2233;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8edf5;
+    --muted: #5a6a82;
+    --accent: #00d4aa;
+    --danger: #ff4d4d;
+    --label: #7a8fa8;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(10,14,20,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .header-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    margin-right: 8px;
+    transition: background 0.3s;
+  }
+  .status-dot.ready { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-dot.loading { background: #f0a500; animation: pulse 1s infinite; }
+  .status-dot.error { background: var(--danger); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+  }
+
+  .tabs-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .tabs-nav {
+    display: inline-flex;
+    gap: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem;
+    width: fit-content;
+  }
+
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: 0.2s ease;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    background: rgba(0,212,170,0.08);
+    border-color: rgba(0,212,170,0.18);
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadein 0.3s ease both;
+  }
+  .tab-panel.active { display: block; }
+
+  .tab-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+
+  .form-col, .results-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .panel,
+  .verdict-card,
+  .metric,
+  .chain-panel,
+  .diagram-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel { padding: 1.25rem 1.5rem; }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-sub {
+    font-family: var(--mono);
+    color: var(--muted);
+    font-size: 0.68rem;
+    margin: -0.45rem 0 1rem;
+  }
+
+  .field { margin-bottom: 0.85rem; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--label);
+    margin-bottom: 5px;
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 7px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: var(--accent); }
+
+  .input-row input,
+  .input-row select {
+    flex: 1;
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 0.55rem 0.75rem;
+    min-width: 0;
+  }
+
+  .input-row select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    cursor: pointer;
+  }
+
+  .input-row input::-webkit-outer-spin-button,
+  .input-row input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .unit-badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    padding: 0 0.75rem;
+    border-left: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--surface);
+  }
+
+  .btn-calculate {
+    width: 100%;
+    padding: 0.85rem;
+    background: var(--accent);
+    color: #001a14;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    margin-top: 0.5rem;
+  }
+  .btn-calculate:hover { opacity: 0.88; }
+  .btn-calculate:active { transform: scale(0.98); }
+  .btn-calculate:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .error-msg {
+    display: none;
+    background: rgba(255,77,77,0.08);
+    border: 1px solid rgba(255,77,77,0.3);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--danger);
+    margin-top: 0.5rem;
+  }
+
+  .select-spec-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.95fr);
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+    align-items: stretch;
+  }
+  .select-spec-row:last-child { margin-bottom: 0; }
+
+  .spec-card {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 0.8rem 0.9rem;
+    min-height: 82px;
+  }
+
+  .spec-title {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+    letter-spacing: 0.06em;
+  }
+
+  .spec-lines {
+    display: grid;
+    gap: 0.18rem;
+  }
+
+  .spec-line {
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    color: var(--label);
+    line-height: 1.45;
+  }
+
+  .satellite-hero {
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .hero-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  .hero-kicker {
+    font-family: var(--mono);
+    color: var(--accent);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .hero-metric {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 0.85rem 0.9rem;
+  }
+
+  .hero-metric-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.3rem;
+  }
+
+  .hero-metric-value {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .note-box {
+    background: rgba(0,212,170,0.06);
+    border: 1px solid rgba(0,212,170,0.18);
+    border-radius: 10px;
+    padding: 0.85rem 0.95rem;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--label);
+  }
+
+  .verdict-card {
+    padding: 1.75rem 2rem;
+    transition: border-color 0.4s, background 0.4s;
+  }
+  .verdict-card.ok { border-color: var(--accent); background: rgba(0,212,170,0.05); }
+  .verdict-card.fail { border-color: var(--danger); background: rgba(255,77,77,0.05); }
+
+  .verdict-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .verdict-status {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+    color: var(--muted);
+  }
+  .verdict-card.ok .verdict-status { color: var(--accent); }
+  .verdict-card.fail .verdict-status { color: var(--danger); }
+
+  .verdict-margin {
+    font-family: var(--mono);
+    font-size: 2.8rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--muted);
+  }
+  .verdict-card.ok .verdict-margin { color: var(--accent); }
+  .verdict-card.fail .verdict-margin { color: var(--danger); }
+
+  .verdict-sub {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+  }
+
+  .metrics-grid {
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .metric { padding: 0.9rem 1rem; }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.3rem;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .metric-unit {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+
+  .chain-panel { overflow: hidden; display:none; }
+
+  .chain-panel .panel-title,
+  .diagram-panel .panel-title {
+    padding: 1rem 1.5rem 0.6rem;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chain-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .chain-row:last-child { border-bottom: none; }
+
+  .chain-name {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--label);
+  }
+
+  .chain-val {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text);
+    text-align: right;
+  }
+
+  .diagram-panel { display:none; overflow:hidden; }
+
+  .link-diagram {
+    padding: 1.25rem 1.5rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .diagram-node {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 1rem;
+    min-height: 98px;
+  }
+
+  .diagram-node-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+
+  .diagram-node-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+  }
+
+  .diagram-node-sub {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .diagram-arrow {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    min-width: 110px;
+  }
+
+  .diagram-arrow strong {
+    color: var(--accent);
+    display: block;
+    margin-bottom: 0.1rem;
+  }
+
+  .placeholder {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 3rem 2rem;
+    border: 1px dashed var(--border2);
+    border-radius: 12px;
+  }
+
+  .assumption-panel {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+  }
+
+  .assumption-title {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.55rem;
+  }
+
+  .assumption-copy {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--label);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 900px) {
+    .select-spec-row { grid-template-columns: 1fr; }
+    .link-diagram { grid-template-columns: 1fr; }
+    .diagram-arrow { min-width: 0; padding: 0.25rem 0; }
+  }
+
+  @media (max-width: 780px) {
+    header { padding: 1rem 1.5rem; }
+    main { padding: 1.5rem 1rem; }
+    .hero-grid { grid-template-columns: 1fr; }
+    .metrics-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">&#9632; ReOrbit / SES-17 Uplink Budget</div>
+  <div class="header-title">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">ready</span>
+  </div>
+</header>
+
+<main>
+  <div class="tabs-shell">
+    <div class="tabs-nav">
+      <button class="tab-btn active" data-tab="manual-tab">Value Input</button>
+      <button class="tab-btn" data-tab="equipment-tab">Equipment Input</button>
+    </div>
+
+    <section class="tab-panel active" id="manual-tab">
+      <div class="tab-layout">
+        <div class="form-col">
+          <div class="panel">
+            <div class="panel-title">// transmit</div>
+            <div class="field">
+              <label>Tx power</label>
+              <div class="input-row"><input type="number" id="tx_power" value="37"><span class="unit-badge">dBm</span></div>
+            </div>
+            <div class="field">
+              <label>Tx cable losses</label>
+              <div class="input-row"><input type="number" id="tx_losses" value="1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Tx antenna gain</label>
+              <div class="input-row"><input type="number" id="tx_gain" value="43.8"><span class="unit-badge">dBi</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// path</div>
+            <div class="field">
+              <label>Uplink frequency</label>
+              <div class="input-row"><input type="number" id="freq" value="29500"><span class="unit-badge">MHz</span></div>
+            </div>
+            <div class="field">
+              <label>Slant range</label>
+              <div class="input-row"><input type="number" id="range" value="36000"><span class="unit-badge">km</span></div>
+            </div>
+            <div class="field">
+              <label>Polarization loss</label>
+              <div class="input-row"><input type="number" id="pol_loss" value="0.5"><span class="unit-badge">dB</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// satellite side</div>
+            <div class="field">
+              <label>Equivalent receive aperture</label>
+              <div class="input-row"><input type="number" id="dish_d" value="1.2" step="0.1"><span class="unit-badge">m</span></div>
+            </div>
+            <div class="field">
+              <label>Receive efficiency</label>
+              <div class="input-row"><input type="number" id="dish_eff" value="0.65" step="0.01"><span class="unit-badge">η</span></div>
+            </div>
+            <div class="field">
+              <label>Receive losses</label>
+              <div class="input-row"><input type="number" id="rx_losses" value="0.5" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Tracking loss</label>
+              <div class="input-row"><input type="number" id="track_loss" value="0.2"><span class="unit-badge">dB</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// link quality</div>
+            <div class="field">
+              <label>Rx noise figure</label>
+              <div class="input-row"><input type="number" id="nf" value="1.2" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Data rate</label>
+              <div class="input-row"><input type="number" id="data_rate" value="5000000"><span class="unit-badge">bps</span></div>
+            </div>
+            <div class="field">
+              <label>Required Eb/N0</label>
+              <div class="input-row"><input type="number" id="req_ebn0" value="8.6" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Weather condition</label>
+              <div class="input-row">
+                <select id="manual_weather">
+                  <option value="clear">Clear sky / dry air</option>
+                  <option value="light_rain">Light rain</option>
+                  <option value="moderate_rain">Moderate rain</option>
+                  <option value="heavy_rain">Heavy rain</option>
+                  <option value="severe_storm">Severe storm</option>
+                </select>
+                <span class="unit-badge">fade</span>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-calculate" id="calc-btn-manual" onclick="runCalculation('manual')">Calculate link budget</button>
+          <div class="error-msg" id="error-msg-manual"></div>
+        </div>
+
+        <div class="results-col" id="results-col-manual">
+          <div class="placeholder">Run a calculation from the Value Input tab to populate the uplink results below.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="equipment-tab">
+      <div class="tab-layout">
+        <div class="form-col">
+          <div class="panel">
+            <div class="panel-title">// ses-17 satellite profile</div>
+            <div class="satellite-hero">
+              <div>
+                <div class="hero-kicker">Ka-band uplink only</div>
+                <div class="hero-title">SES-17 terminal to satellite</div>
+              </div>
+              <div class="hero-grid">
+                <div class="hero-metric">
+                  <div class="hero-metric-label">Operator</div>
+                  <div class="hero-metric-value">SES</div>
+                </div>
+                <div class="hero-metric">
+                  <div class="hero-metric-label">Orbit</div>
+                  <div class="hero-metric-value">GEO</div>
+                </div>
+                <div class="hero-metric">
+                  <div class="hero-metric-label">Uplink band</div>
+                  <div class="hero-metric-value">27.5 to 30.0 GHz</div>
+                </div>
+                <div class="hero-metric">
+                  <div class="hero-metric-label">Downlink band</div>
+                  <div class="hero-metric-value">17.7 to 20.2 GHz</div>
+                </div>
+              </div>
+              <div class="note-box">
+                This tab is fixed to an SES-17 Ka-band use case. The selectable modem, antenna, power supply, LNB and BUC options are shown as compatible terminal-side options. The calculation remains a simplified API-driven link budget.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// terminal equipment</div>
+
+            <div class="select-spec-row">
+              <div class="field" style="margin-bottom:0;">
+                <label>Modem</label>
+                <div class="input-row">
+                  <select id="modem_select"></select>
+                </div>
+              </div>
+              <div class="spec-card">
+                <div class="spec-title">Specs</div>
+                <div class="spec-lines" id="modem_specs"></div>
+              </div>
+            </div>
+
+            <div class="select-spec-row">
+              <div class="field" style="margin-bottom:0;">
+                <label>Antenna</label>
+                <div class="input-row">
+                  <select id="antenna_select"></select>
+                </div>
+              </div>
+              <div class="spec-card">
+                <div class="spec-title">Specs</div>
+                <div class="spec-lines" id="antenna_specs"></div>
+              </div>
+            </div>
+
+            <div class="select-spec-row">
+              <div class="field" style="margin-bottom:0;">
+                <label>Power supply</label>
+                <div class="input-row">
+                  <select id="power_select"></select>
+                </div>
+              </div>
+              <div class="spec-card">
+                <div class="spec-title">Specs</div>
+                <div class="spec-lines" id="power_specs"></div>
+              </div>
+            </div>
+
+            <div class="select-spec-row">
+              <div class="field" style="margin-bottom:0;">
+                <label>LNB</label>
+                <div class="input-row">
+                  <select id="lnb_select"></select>
+                </div>
+              </div>
+              <div class="spec-card">
+                <div class="spec-title">Specs</div>
+                <div class="spec-lines" id="lnb_specs"></div>
+              </div>
+            </div>
+
+            <div class="select-spec-row">
+              <div class="field" style="margin-bottom:0;">
+                <label>BUC</label>
+                <div class="input-row">
+                  <select id="buc_select"></select>
+                </div>
+              </div>
+              <div class="spec-card">
+                <div class="spec-title">Specs</div>
+                <div class="spec-lines" id="buc_specs"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// uplink setup</div>
+            <div class="panel-sub">Locked to SES-17 Ka uplink defaults, editable for testing.</div>
+            <div class="field">
+              <label>Uplink frequency</label>
+              <div class="input-row"><input type="number" id="eq_freq" value="29500"><span class="unit-badge">MHz</span></div>
+            </div>
+            <div class="field">
+              <label>Slant range</label>
+              <div class="input-row"><input type="number" id="eq_range" value="36000"><span class="unit-badge">km</span></div>
+            </div>
+            <div class="field">
+              <label>Polarization loss</label>
+              <div class="input-row"><input type="number" id="eq_pol_loss" value="0.5" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Data rate</label>
+              <div class="input-row"><input type="number" id="eq_data_rate" value="5000000"><span class="unit-badge">bps</span></div>
+            </div>
+            <div class="field">
+              <label>Required Eb/N0</label>
+              <div class="input-row"><input type="number" id="eq_req_ebn0" value="8.6" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Weather condition</label>
+              <div class="input-row">
+                <select id="eq_weather">
+                  <option value="clear">Clear sky / dry air</option>
+                  <option value="light_rain">Light rain</option>
+                  <option value="moderate_rain">Moderate rain</option>
+                  <option value="heavy_rain">Heavy rain</option>
+                  <option value="severe_storm">Severe storm</option>
+                </select>
+                <span class="unit-badge">fade</span>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-calculate" id="calc-btn-equipment" onclick="runCalculation('equipment')">Calculate link budget</button>
+          <div class="error-msg" id="error-msg-equipment"></div>
+        </div>
+
+        <div class="results-col" id="results-col-equipment">
+          <div class="placeholder">Run a calculation from the Equipment Input tab to populate the SES-17 uplink results below.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const API_URL = "https://28kekwlwke.execute-api.eu-central-1.amazonaws.com/calculate";
+
+  const EQUIPMENT_DATA = {
+    modems: {
+      axiom_s: {
+        name: "Teledyne Paradise AXIOM-S",
+        specs: [
+          "IF Tx/Rx: L-band 950 to 2150 MHz",
+          "Power input: 24 to 48 VDC",
+          "Power draw: 30 W max modem only",
+          "Type: compact IP-centric modem"
+        ],
+        payload: { noise_figure_db: 1.2 }
+      },
+      qlite_hw: {
+        name: "Teledyne Paradise Q-Lite Half-Width",
+        specs: [
+          "Waveforms: DVB-S2 / DVB-S2X",
+          "Throughput: up to 345 Mbps / 70 Msps",
+          "Use case: portable and compact rack terminal",
+          "Family: compatible with Paradise modem line"
+        ],
+        payload: { noise_figure_db: 1.4 }
+      }
+    },
+    antennas: {
+      cpi_12: {
+        name: "CPI 1.2 m Rugged Deploy",
+        specs: [
+          "Size: 1.2 m",
+          "Bands: C, X, Ku and Ka",
+          "Use: worldwide transmit and receive",
+          "Terminal role: compact Ka flyaway option"
+        ],
+        payload: { dish_diameter_m: 1.2, dish_efficiency: 0.65, tx_antenna_gain_dbi: 43.8, rx_losses_db: 0.5 }
+      },
+      cpi_18: {
+        name: "CPI 1.8 m Quick Deploy",
+        specs: [
+          "Size: 1.8 m",
+          "Bands: C, X, Ku and Ka",
+          "Use: higher gain portable terminal",
+          "Terminal role: stronger uplink margin"
+        ],
+        payload: { dish_diameter_m: 1.8, dish_efficiency: 0.68, tx_antenna_gain_dbi: 47.3, rx_losses_db: 0.4 }
+      }
+    },
+    power: {
+      gst160a24: {
+        name: "Mean Well GST160A24",
+        specs: [
+          "Output: 24 VDC",
+          "Current: up to 6.67 A",
+          "Power: 160 W",
+          "Form factor: desktop adapter"
+        ],
+        payload: { tx_losses_db: 1.0 }
+      },
+      uhp500_48: {
+        name: "Mean Well UHP-500-48",
+        specs: [
+          "Output: 48 VDC",
+          "Current: up to 10.45 A",
+          "Power: 500 W",
+          "Form factor: slim enclosed PSU"
+        ],
+        payload: { tx_losses_db: 0.8 }
+      }
+    },
+    lnb: {
+      norsat_dualmode: {
+        name: "Norsat 9000 Dual-Mode Ka PLL LNB",
+        specs: [
+          "Ka receive support",
+          "Power: +11 to +26 VDC",
+          "IF connector: F-connector",
+          "Note: shown for terminal compatibility"
+        ],
+        payload: { tracking_loss_db: 0.2 }
+      },
+      norsat_quad: {
+        name: "Norsat 9000 Quad-Band Ka PLL LNB",
+        specs: [
+          "Input bands include 17.2 to 20.2 GHz",
+          "IF output: 950 to 1950 MHz",
+          "LO type: PLL",
+          "Noise figure: 1.5 dB typ"
+        ],
+        payload: { tracking_loss_db: 0.15 }
+      }
+    },
+    buc: {
+      norsat_5w: {
+        name: "Norsat ELEMENT 5W Ka BUC",
+        specs: [
+          "IF input: 950 to 1450 MHz",
+          "RF output: 29.50 to 30.00 GHz",
+          "Rated power: 5 W",
+          "LO: 28.55 GHz"
+        ],
+        payload: { tx_power_dbm: 37.0 }
+      },
+      norsat_10w: {
+        name: "Norsat 10W Ka BUC",
+        specs: [
+          "Ka band outdoor BUC",
+          "Linear gain: 65 dB typ",
+          "Linear power: 39 dBm",
+          "Higher uplink headroom than 5 W"
+        ],
+        payload: { tx_power_dbm: 40.0 }
+      }
+    }
+  };
+
+  const WEATHER_LOSSES = {
+    clear: { label: 'Clear sky / dry air', loss_db: 0.0 },
+    light_rain: { label: 'Light rain', loss_db: 1.5 },
+    moderate_rain: { label: 'Moderate rain', loss_db: 3.5 },
+    heavy_rain: { label: 'Heavy rain', loss_db: 6.0 },
+    severe_storm: { label: 'Severe storm', loss_db: 10.0 }
+  };
+
+  function getWeatherProfile(mode) {
+    const id = mode === 'equipment' ? 'eq_weather' : 'manual_weather';
+    return WEATHER_LOSSES[document.getElementById(id).value] || WEATHER_LOSSES.clear;
+  }
+
+  function estimateAvailability(effectiveMarginDb) {
+    if (effectiveMarginDb >= 5) return 99.9;
+    if (effectiveMarginDb >= 3) return 99.5;
+    if (effectiveMarginDb >= 1) return 99.0;
+    if (effectiveMarginDb >= 0) return 98.0;
+    if (effectiveMarginDb >= -1) return 95.0;
+    if (effectiveMarginDb >= -3) return 85.0;
+    if (effectiveMarginDb >= -6) return 70.0;
+    return 50.0;
+  }
+
+  function val(id) {
+    return parseFloat(document.getElementById(id).value) || 0;
+  }
+
+  function setStatus(state, text) {
+    const dot = document.getElementById('status-dot');
+    const label = document.getElementById('status-text');
+    dot.className = 'status-dot ' + state;
+    label.textContent = text;
+  }
+
+  function setupTabs() {
+    const buttons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+  }
+
+  function populateSelect(selectId, groupKey) {
+    const select = document.getElementById(selectId);
+    const group = EQUIPMENT_DATA[groupKey];
+    select.innerHTML = Object.entries(group).map(([key, item]) => `<option value="${key}">${item.name}</option>`).join('');
+  }
+
+  function renderSpecLines(targetId, lines) {
+    const el = document.getElementById(targetId);
+    el.innerHTML = lines.map(line => `<div class="spec-line">${line}</div>`).join('');
+  }
+
+  function refreshEquipmentSpecs() {
+    const modem = EQUIPMENT_DATA.modems[document.getElementById('modem_select').value];
+    const antenna = EQUIPMENT_DATA.antennas[document.getElementById('antenna_select').value];
+    const power = EQUIPMENT_DATA.power[document.getElementById('power_select').value];
+    const lnb = EQUIPMENT_DATA.lnb[document.getElementById('lnb_select').value];
+    const buc = EQUIPMENT_DATA.buc[document.getElementById('buc_select').value];
+
+    renderSpecLines('modem_specs', modem.specs);
+    renderSpecLines('antenna_specs', antenna.specs);
+    renderSpecLines('power_specs', power.specs);
+    renderSpecLines('lnb_specs', lnb.specs);
+    renderSpecLines('buc_specs', buc.specs);
+  }
+
+  function initEquipmentTab() {
+    populateSelect('modem_select', 'modems');
+    populateSelect('antenna_select', 'antennas');
+    populateSelect('power_select', 'power');
+    populateSelect('lnb_select', 'lnb');
+    populateSelect('buc_select', 'buc');
+
+    ['modem_select', 'antenna_select', 'power_select', 'lnb_select', 'buc_select'].forEach(id => {
+      document.getElementById(id).addEventListener('change', refreshEquipmentSpecs);
+    });
+
+    refreshEquipmentSpecs();
+  }
+
+  function buildManualPayload() {
+    return {
+      tx_power_dbm: val('tx_power'),
+      tx_losses_db: val('tx_losses'),
+      tx_antenna_gain_dbi: val('tx_gain'),
+      frequency_mhz: val('freq'),
+      range_km: val('range'),
+      polarization_loss_db: val('pol_loss'),
+      dish_diameter_m: val('dish_d'),
+      dish_efficiency: val('dish_eff'),
+      rx_losses_db: val('rx_losses'),
+      tracking_loss_db: val('track_loss'),
+      noise_figure_db: val('nf'),
+      data_rate_bps: val('data_rate'),
+      required_eb_n0_db: val('req_ebn0')
+    };
+  }
+
+  function buildEquipmentPayload() {
+    const modem = EQUIPMENT_DATA.modems[document.getElementById('modem_select').value];
+    const antenna = EQUIPMENT_DATA.antennas[document.getElementById('antenna_select').value];
+    const power = EQUIPMENT_DATA.power[document.getElementById('power_select').value];
+    const lnb = EQUIPMENT_DATA.lnb[document.getElementById('lnb_select').value];
+    const buc = EQUIPMENT_DATA.buc[document.getElementById('buc_select').value];
+
+    return {
+      tx_power_dbm: buc.payload.tx_power_dbm ?? 37,
+      tx_losses_db: power.payload.tx_losses_db ?? 1.0,
+      tx_antenna_gain_dbi: antenna.payload.tx_antenna_gain_dbi ?? 44,
+      frequency_mhz: val('eq_freq'),
+      range_km: val('eq_range'),
+      polarization_loss_db: val('eq_pol_loss'),
+      dish_diameter_m: antenna.payload.dish_diameter_m ?? 1.2,
+      dish_efficiency: antenna.payload.dish_efficiency ?? 0.65,
+      rx_losses_db: antenna.payload.rx_losses_db ?? 0.5,
+      tracking_loss_db: lnb.payload.tracking_loss_db ?? 0.2,
+      noise_figure_db: modem.payload.noise_figure_db ?? 1.2,
+      data_rate_bps: val('eq_data_rate'),
+      required_eb_n0_db: val('eq_req_ebn0')
+    };
+  }
+
+  async function runCalculation(mode) {
+    const btn = document.getElementById(`calc-btn-${mode}`);
+    const errEl = document.getElementById(`error-msg-${mode}`);
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Calculating...';
+    setStatus('loading', 'calling lambda...');
+
+    const payload = mode === 'equipment' ? buildEquipmentPayload() : buildManualPayload();
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const weather = getWeatherProfile(mode);
+      const effectiveMarginDb = data.link_margin_db - weather.loss_db;
+      data.weather_label = weather.label;
+      data.weather_loss_db = weather.loss_db;
+      data.effective_margin_db = effectiveMarginDb;
+      data.estimated_availability_pct = estimateAvailability(effectiveMarginDb);
+      data.weather_link_closes = effectiveMarginDb > 0;
+      renderResults(mode, data);
+      setStatus('ready', 'uplink calculated');
+    } catch (err) {
+      errEl.textContent = 'Error: ' + err.message;
+      errEl.style.display = 'block';
+      setStatus('error', 'request failed');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Calculate link budget';
+    }
+  }
+
+  function resultSummary(mode) {
+    if (mode === 'equipment') {
+      const antennaName = EQUIPMENT_DATA.antennas[document.getElementById('antenna_select').value].name;
+      const bucName = EQUIPMENT_DATA.buc[document.getElementById('buc_select').value].name;
+      return `SES-17 uplink path with ${antennaName} and ${bucName}.`;
+    }
+    return 'Manual uplink parameter set.';
+  }
+
+  function renderResults(mode, d) {
+    const container = document.getElementById(`results-col-${mode}`);
+    const margin = d.link_margin_db;
+    const weatherCloses = d.weather_link_closes;
+
+    container.innerHTML = `
+      <div class="verdict-card ${weatherCloses ? 'ok' : 'fail'}">
+        <div class="verdict-label">uplink margin</div>
+        <div class="verdict-status">${weatherCloses ? 'Link closes under selected weather' : 'Link fails under selected weather'}</div>
+        <div class="verdict-margin">${d.effective_margin_db > 0 ? '+' : ''}${d.effective_margin_db.toFixed(2)} dB</div>
+        <div class="verdict-sub">${resultSummary(mode)} Base clear-sky margin ${margin > 0 ? '+' : ''}${margin.toFixed(2)} dB. Weather case: ${d.weather_label} with assumed fade of ${d.weather_loss_db.toFixed(1)} dB.</div>
+      </div>
+
+      <div class="metrics-grid" style="display:grid;">
+        <div class="metric">
+          <div class="metric-label">EIRP</div>
+          <div class="metric-value">${d.eirp_dbm.toFixed(2)}<span class="metric-unit">dBm</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Received power</div>
+          <div class="metric-value">${d.rx_signal_power_dbm.toFixed(2)}<span class="metric-unit">dBm</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Antenna gain</div>
+          <div class="metric-value">${d.rx_antenna_gain_dbi.toFixed(2)}<span class="metric-unit">dBi</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Beamwidth</div>
+          <div class="metric-value">${d.beamwidth_deg.toFixed(2)}<span class="metric-unit">deg</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Weather fade</div>
+          <div class="metric-value">${d.weather_loss_db.toFixed(1)}<span class="metric-unit">dB</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Estimated availability</div>
+          <div class="metric-value">${d.estimated_availability_pct.toFixed(1)}<span class="metric-unit">%</span></div>
+        </div>
+      </div>
+
+      <div class="chain-panel" style="display:block;">
+        <div class="panel-title">// uplink chain</div>
+        <div class="chain-row"><span class="chain-name">Free space path loss</span><span class="chain-val">${d.fspl_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Total path loss</span><span class="chain-val">${d.total_path_loss_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Wavelength</span><span class="chain-val">${d.wavelength_m.toFixed(4)} m</span></div>
+        <div class="chain-row"><span class="chain-name">C/kT</span><span class="chain-val">${d.c_kt_db_hz.toFixed(2)} dB/Hz</span></div>
+        <div class="chain-row"><span class="chain-name">Data rate</span><span class="chain-val">${d.data_rate_db_hz.toFixed(2)} dB-Hz</span></div>
+        <div class="chain-row"><span class="chain-name">Eb/N0 achieved</span><span class="chain-val">${d.eb_n0_achieved_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Eb/N0 required</span><span class="chain-val">${d.required_eb_n0_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Weather fade assumption</span><span class="chain-val">-${d.weather_loss_db.toFixed(1)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Effective weather margin</span><span class="chain-val">${d.effective_margin_db > 0 ? '+' : ''}${d.effective_margin_db.toFixed(2)} dB</span></div>
+      </div>
+
+      <div class="diagram-panel" style="display:block;">
+        <div class="panel-title">// uplink representation</div>
+        <div class="link-diagram">
+          <div class="diagram-node">
+            <div class="diagram-node-label">ground</div>
+            <div class="diagram-node-title">End-user terminal</div>
+            <div class="diagram-node-sub">modem + power + buc + antenna</div>
+          </div>
+          <div class="diagram-arrow">
+            <strong>Uplink</strong>
+            27.5 to 30.0 GHz
+          </div>
+          <div class="diagram-node">
+            <div class="diagram-node-label">space</div>
+            <div class="diagram-node-title">SES-17</div>
+            <div class="diagram-node-sub">Ka-band receive path</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="assumption-panel">
+        <div class="assumption-title">Assumptions and omitted losses</div>
+        <div class="assumption-copy">
+          Availability is an estimate derived from remaining fade margin after an assumed weather loss. It is not an ITU-R rain-climate calculation. This simplified model may not include center-of-beam versus edge-of-beam location, pointing or misalignment error, atmospheric gas loss, scintillation, implementation loss, modem backoff, BUC compression, connector or feeder mismatch, polarization mismatch beyond the entered value, adjacent satellite interference, or satellite transponder operating point.
+        </div>
+      </div>
+    `;
+  }
+
+  setupTabs();
+  initEquipmentTab();
+</script>
+</body>
+</html>

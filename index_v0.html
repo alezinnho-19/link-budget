@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Link Budget Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── REPLACE THIS URL WHEN YOUR API GATEWAY IS READY ── */
+  /* See the JS constant API_URL near the bottom of this file */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0e14;
+    --surface:   #111722;
+    --surface2:  #1a2233;
+    --border:    rgba(255,255,255,0.07);
+    --border2:   rgba(255,255,255,0.13);
+    --text:      #e8edf5;
+    --muted:     #5a6a82;
+    --accent:    #00d4aa;
+    --accent-dim:#004d3d;
+    --danger:    #ff4d4d;
+    --danger-dim:#3d0f0f;
+    --label:     #7a8fa8;
+    --mono:      'DM Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(10,14,20,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .header-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    margin-right: 8px;
+    transition: background 0.3s;
+  }
+  .status-dot.ready { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-dot.loading { background: #f0a500; animation: pulse 1s infinite; }
+  .status-dot.error { background: var(--danger); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── LAYOUT ── */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  /* ── FORM PANELS ── */
+  .form-col { display: flex; flex-direction: column; gap: 1rem; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    animation: fadein 0.4s ease both;
+  }
+
+  @keyframes fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  .panel:nth-child(2) { animation-delay: 0.05s; }
+  .panel:nth-child(3) { animation-delay: 0.10s; }
+  .panel:nth-child(4) { animation-delay: 0.15s; }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .field { margin-bottom: 0.85rem; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--label);
+    margin-bottom: 5px;
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 7px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: var(--accent); }
+
+  .input-row input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 0.55rem 0.75rem;
+    min-width: 0;
+  }
+
+  .input-row input::-webkit-outer-spin-button,
+  .input-row input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .unit-badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    padding: 0 0.75rem;
+    border-left: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--surface);
+  }
+
+  /* ── CALCULATE BUTTON ── */
+  .btn-calculate {
+    width: 100%;
+    padding: 0.85rem;
+    background: var(--accent);
+    color: #001a14;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    margin-top: 0.5rem;
+  }
+  .btn-calculate:hover { opacity: 0.88; }
+  .btn-calculate:active { transform: scale(0.98); }
+  .btn-calculate:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── RESULTS COL ── */
+  .results-col { display: flex; flex-direction: column; gap: 1rem; }
+
+  /* ── VERDICT CARD ── */
+  .verdict-card {
+    border-radius: 12px;
+    padding: 1.75rem 2rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: border-color 0.4s, background 0.4s;
+    animation: fadein 0.4s ease 0.2s both;
+  }
+  .verdict-card.ok   { border-color: var(--accent); background: rgba(0,212,170,0.05); }
+  .verdict-card.fail { border-color: var(--danger); background: rgba(255,77,77,0.05); }
+
+  .verdict-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .verdict-status {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+    transition: color 0.3s;
+    color: var(--muted);
+  }
+  .verdict-card.ok   .verdict-status { color: var(--accent); }
+  .verdict-card.fail .verdict-status { color: var(--danger); }
+
+  .verdict-margin {
+    font-family: var(--mono);
+    font-size: 2.8rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+  .verdict-card.ok   .verdict-margin { color: var(--accent); }
+  .verdict-card.fail .verdict-margin { color: var(--danger); }
+
+  .verdict-sub {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+  }
+
+  /* Eb/N0 bar */
+  .ebn0-bar-wrap { margin-top: 1.25rem; }
+  .ebn0-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .ebn0-bar-bg {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .ebn0-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.5s ease, background 0.3s;
+  }
+  .ebn0-bar-fill.fail { background: var(--danger); }
+
+  /* ── METRICS GRID ── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    animation: fadein 0.4s ease 0.25s both;
+  }
+
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+  }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.3rem;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .metric-unit {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+
+  /* ── CHAIN TABLE ── */
+  .chain-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    animation: fadein 0.4s ease 0.3s both;
+  }
+
+  .chain-panel .panel-title {
+    padding: 1rem 1.5rem 0.6rem;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chain-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  .chain-row:last-child { border-bottom: none; }
+  .chain-row:hover { background: var(--surface2); }
+
+  .chain-name {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--label);
+  }
+
+  .chain-val {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text);
+    text-align: right;
+  }
+
+  /* ── ERROR MESSAGE ── */
+  .error-msg {
+    display: none;
+    background: rgba(255,77,77,0.08);
+    border: 1px solid rgba(255,77,77,0.3);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--danger);
+    margin-top: 0.5rem;
+  }
+
+  /* ── PLACEHOLDER STATE ── */
+  .placeholder {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 3rem 2rem;
+    border: 1px dashed var(--border2);
+    border-radius: 12px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 780px) {
+    main { grid-template-columns: 1fr; padding: 1.5rem 1rem; }
+    header { padding: 1rem 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">&#9632; ReOrbit / Link Budget</div>
+  <div class="header-title">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">ready</span>
+  </div>
+</header>
+
+<main>
+  <!-- ── LEFT: INPUTS ── -->
+  <div class="form-col">
+
+    <div class="panel">
+      <div class="panel-title">// transmit</div>
+      <div class="field">
+        <label>Tx power</label>
+        <div class="input-row"><input type="number" id="tx_power" value="37"><span class="unit-badge">dBm</span></div>
+      </div>
+      <div class="field">
+        <label>Tx cable losses</label>
+        <div class="input-row"><input type="number" id="tx_losses" value="1"><span class="unit-badge">dB</span></div>
+      </div>
+      <div class="field">
+        <label>Tx antenna gain</label>
+        <div class="input-row"><input type="number" id="tx_gain" value="-1"><span class="unit-badge">dBi</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">// path</div>
+      <div class="field">
+        <label>Carrier frequency</label>
+        <div class="input-row"><input type="number" id="freq" value="2300"><span class="unit-badge">MHz</span></div>
+      </div>
+      <div class="field">
+        <label>Slant range</label>
+        <div class="input-row"><input type="number" id="range" value="100"><span class="unit-badge">miles</span></div>
+      </div>
+      <div class="field">
+        <label>Polarization loss</label>
+        <div class="input-row"><input type="number" id="pol_loss" value="3"><span class="unit-badge">dB</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">// receive</div>
+      <div class="field">
+        <label>Dish diameter</label>
+        <div class="input-row"><input type="number" id="dish_d" value="1" step="0.1"><span class="unit-badge">m</span></div>
+      </div>
+      <div class="field">
+        <label>Dish efficiency</label>
+        <div class="input-row"><input type="number" id="dish_eff" value="0.46" step="0.01"><span class="unit-badge">η</span></div>
+      </div>
+      <div class="field">
+        <label>Rx cable losses</label>
+        <div class="input-row"><input type="number" id="rx_losses" value="0.3" step="0.1"><span class="unit-badge">dB</span></div>
+      </div>
+      <div class="field">
+        <label>Tracking loss</label>
+        <div class="input-row"><input type="number" id="track_loss" value="0"><span class="unit-badge">dB</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">// link quality</div>
+      <div class="field">
+        <label>Rx noise figure</label>
+        <div class="input-row"><input type="number" id="nf" value="1" step="0.5"><span class="unit-badge">dB</span></div>
+      </div>
+      <div class="field">
+        <label>Data rate</label>
+        <div class="input-row"><input type="number" id="data_rate" value="1000000"><span class="unit-badge">bps</span></div>
+      </div>
+      <div class="field">
+        <label>Required Eb/N0</label>
+        <div class="input-row"><input type="number" id="req_ebn0" value="8.6" step="0.1"><span class="unit-badge">dB</span></div>
+      </div>
+    </div>
+
+    <button class="btn-calculate" id="calc-btn" onclick="runCalculation()">
+      Calculate link budget
+    </button>
+    <div class="error-msg" id="error-msg"></div>
+
+  </div>
+
+  <!-- ── RIGHT: RESULTS ── -->
+  <div class="results-col" id="results-col">
+
+    <div class="verdict-card" id="verdict-card">
+      <div class="verdict-label">link margin</div>
+      <div class="verdict-status" id="verdict-status">— awaiting calculation</div>
+      <div class="verdict-margin" id="verdict-margin">— dB</div>
+      <div class="verdict-sub" id="verdict-sub">run the calculation to see results</div>
+      <div class="ebn0-bar-wrap">
+        <div class="ebn0-bar-labels">
+          <span>Eb/N0 required: <span id="bar-req">—</span></span>
+          <span>achieved: <span id="bar-ach">—</span></span>
+        </div>
+        <div class="ebn0-bar-bg"><div class="ebn0-bar-fill" id="ebn0-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="metrics-grid" id="metrics-grid" style="display:none">
+      <div class="metric">
+        <div class="metric-label">EIRP</div>
+        <div class="metric-value" id="m-eirp">—<span class="metric-unit">dBm</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Rx signal power</div>
+        <div class="metric-value" id="m-rxpow">—<span class="metric-unit">dBm</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Rx antenna gain</div>
+        <div class="metric-value" id="m-rxgain">—<span class="metric-unit">dBi</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Beamwidth</div>
+        <div class="metric-value" id="m-bw">—<span class="metric-unit">deg</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Noise temperature</div>
+        <div class="metric-value" id="m-nt">—<span class="metric-unit">K</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">G/T</div>
+        <div class="metric-value" id="m-gt">—<span class="metric-unit">dB/K</span></div>
+      </div>
+    </div>
+
+    <div class="chain-panel" id="chain-panel" style="display:none">
+      <div class="panel-title">// signal chain</div>
+      <div class="chain-row"><span class="chain-name">Free space path loss</span><span class="chain-val" id="c-fspl">—</span></div>
+      <div class="chain-row"><span class="chain-name">Total path loss</span><span class="chain-val" id="c-tpl">—</span></div>
+      <div class="chain-row"><span class="chain-name">Wavelength</span><span class="chain-val" id="c-wl">—</span></div>
+      <div class="chain-row"><span class="chain-name">C/kT</span><span class="chain-val" id="c-ckt">—</span></div>
+      <div class="chain-row"><span class="chain-name">Data rate</span><span class="chain-val" id="c-dr">—</span></div>
+      <div class="chain-row"><span class="chain-name">Eb/N0 achieved</span><span class="chain-val" id="c-ebn0">—</span></div>
+      <div class="chain-row"><span class="chain-name">Eb/N0 required</span><span class="chain-val" id="c-ebn0req">—</span></div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+ 
+  const API_URL = "https://28kekwlwke.execute-api.eu-central-1.amazonaws.com/calculate";
+
+  function val(id) { return parseFloat(document.getElementById(id).value) || 0; }
+  function setStatus(state, text) {
+    const dot = document.getElementById('status-dot');
+    const label = document.getElementById('status-text');
+    dot.className = 'status-dot ' + state;
+    label.textContent = text;
+  }
+
+  async function runCalculation() {
+    const btn = document.getElementById('calc-btn');
+    const errEl = document.getElementById('error-msg');
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Calculating...';
+    setStatus('loading', 'calling lambda...');
+
+    const payload = {
+      tx_power_dbm:      val('tx_power'),
+      tx_losses_db:      val('tx_losses'),
+      tx_antenna_gain_dbi: val('tx_gain'),
+      frequency_mhz:     val('freq'),
+      range_miles:       val('range'),
+      polarization_loss_db: val('pol_loss'),
+      dish_diameter_m:   val('dish_d'),
+      dish_efficiency:   val('dish_eff'),
+      rx_losses_db:      val('rx_losses'),
+      tracking_loss_db:  val('track_loss'),
+      noise_figure_db:   val('nf'),
+      data_rate_bps:     val('data_rate'),
+      required_eb_n0_db: val('req_ebn0'),
+    };
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      renderResults(data);
+      setStatus('ready', 'link calculated');
+    } catch (err) {
+      errEl.textContent = 'Error: ' + err.message;
+      errEl.style.display = 'block';
+      setStatus('error', 'request failed');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Calculate link budget';
+    }
+  }
+
+  function renderResults(d) {
+    const card  = document.getElementById('verdict-card');
+    const bar   = document.getElementById('ebn0-bar');
+    const closes = d.link_closes;
+    const margin = d.link_margin_db;
+
+    // verdict card
+    card.className = 'verdict-card ' + (closes ? 'ok' : 'fail');
+    document.getElementById('verdict-status').textContent = closes ? 'Link closes' : 'Link fails';
+    document.getElementById('verdict-margin').textContent = (margin > 0 ? '+' : '') + margin.toFixed(2) + ' dB';
+    document.getElementById('verdict-sub').textContent = closes
+      ? 'Positive margin — the link is viable.'
+      : 'Negative margin — the link will not close.';
+
+    // Eb/N0 bar
+    const req = d.required_eb_n0_db;
+    const ach = d.eb_n0_achieved_db;
+    const pct = Math.min(100, Math.max(2, (ach / Math.max(ach, req + 5)) * 100));
+    bar.style.width = pct + '%';
+    bar.className = 'ebn0-bar-fill' + (closes ? '' : ' fail');
+    document.getElementById('bar-req').textContent = req.toFixed(1) + ' dB';
+    document.getElementById('bar-ach').textContent = ach.toFixed(1) + ' dB';
+
+    // metric cards
+    document.getElementById('m-eirp').innerHTML   = d.eirp_dbm.toFixed(2) + '<span class="metric-unit">dBm</span>';
+    document.getElementById('m-rxpow').innerHTML  = d.rx_signal_power_dbm.toFixed(2) + '<span class="metric-unit">dBm</span>';
+    document.getElementById('m-rxgain').innerHTML = d.rx_antenna_gain_dbi.toFixed(2) + '<span class="metric-unit">dBi</span>';
+    document.getElementById('m-bw').innerHTML     = d.beamwidth_deg.toFixed(2) + '<span class="metric-unit">deg</span>';
+    document.getElementById('m-nt').innerHTML     = d.noise_temp_k.toFixed(1) + '<span class="metric-unit">K</span>';
+    document.getElementById('m-gt').innerHTML     = d.g_over_t_db.toFixed(2) + '<span class="metric-unit">dB/K</span>';
+
+    // signal chain
+    document.getElementById('c-fspl').textContent   = d.fspl_db.toFixed(2) + ' dB';
+    document.getElementById('c-tpl').textContent    = d.total_path_loss_db.toFixed(2) + ' dB';
+    document.getElementById('c-wl').textContent     = d.wavelength_m.toFixed(4) + ' m';
+    document.getElementById('c-ckt').textContent    = d.c_kt_db_hz.toFixed(2) + ' dB/Hz';
+    document.getElementById('c-dr').textContent     = d.data_rate_db_hz.toFixed(1) + ' dB-Hz';
+    document.getElementById('c-ebn0').textContent   = d.eb_n0_achieved_db.toFixed(2) + ' dB';
+    document.getElementById('c-ebn0req').textContent = d.required_eb_n0_db.toFixed(2) + ' dB';
+
+    document.getElementById('metrics-grid').style.display = 'grid';
+    document.getElementById('chain-panel').style.display  = 'block';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Satcom Link Budget Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0e14;
+    --surface:   #111722;
+    --surface2:  #1a2233;
+    --border:    rgba(255,255,255,0.07);
+    --border2:   rgba(255,255,255,0.13);
+    --text:      #e8edf5;
+    --muted:     #5a6a82;
+    --accent:    #00d4aa;
+    --danger:    #ff4d4d;
+    --label:     #7a8fa8;
+    --mono:      'DM Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(10,14,20,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .header-title {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    margin-right: 8px;
+    transition: background 0.3s;
+  }
+  .status-dot.ready { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-dot.loading { background: #f0a500; animation: pulse 1s infinite; }
+  .status-dot.error { background: var(--danger); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+  }
+
+  .tabs-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .tabs-nav {
+    display: inline-flex;
+    gap: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem;
+    width: fit-content;
+  }
+
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: 0.2s ease;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    background: rgba(0,212,170,0.08);
+    border-color: rgba(0,212,170,0.18);
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadein 0.3s ease both;
+  }
+  .tab-panel.active { display: block; }
+
+  .tab-layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .form-col, .results-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .panel,
+  .verdict-card,
+  .metric,
+  .chain-panel,
+  .diagram-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel {
+    padding: 1.25rem 1.5rem;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .field { margin-bottom: 0.85rem; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--label);
+    margin-bottom: 5px;
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 7px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: var(--accent); }
+
+  .input-row input,
+  .input-row select {
+    flex: 1;
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 0.55rem 0.75rem;
+    min-width: 0;
+  }
+
+  .input-row select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    cursor: pointer;
+  }
+
+  .input-row input::-webkit-outer-spin-button,
+  .input-row input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .unit-badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    padding: 0 0.75rem;
+    border-left: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--surface);
+  }
+
+  .btn-calculate {
+    width: 100%;
+    padding: 0.85rem;
+    background: var(--accent);
+    color: #001a14;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    margin-top: 0.5rem;
+  }
+  .btn-calculate:hover { opacity: 0.88; }
+  .btn-calculate:active { transform: scale(0.98); }
+  .btn-calculate:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .error-msg {
+    display: none;
+    background: rgba(255,77,77,0.08);
+    border: 1px solid rgba(255,77,77,0.3);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--danger);
+    margin-top: 0.5rem;
+  }
+
+  .verdict-card {
+    padding: 1.75rem 2rem;
+    transition: border-color 0.4s, background 0.4s;
+  }
+  .verdict-card.ok   { border-color: var(--accent); background: rgba(0,212,170,0.05); }
+  .verdict-card.fail { border-color: var(--danger); background: rgba(255,77,77,0.05); }
+
+  .verdict-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .verdict-status {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+    color: var(--muted);
+  }
+  .verdict-card.ok .verdict-status { color: var(--accent); }
+  .verdict-card.fail .verdict-status { color: var(--danger); }
+
+  .verdict-margin {
+    font-family: var(--mono);
+    font-size: 2.8rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--muted);
+  }
+  .verdict-card.ok .verdict-margin { color: var(--accent); }
+  .verdict-card.fail .verdict-margin { color: var(--danger); }
+
+  .verdict-sub {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+  }
+
+  .metrics-grid {
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .metric {
+    padding: 0.9rem 1rem;
+  }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.3rem;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .metric-unit {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+
+  .chain-panel { overflow: hidden; display:none; }
+
+  .chain-panel .panel-title,
+  .diagram-panel .panel-title {
+    padding: 1rem 1.5rem 0.6rem;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chain-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .chain-row:last-child { border-bottom: none; }
+
+  .chain-name {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--label);
+  }
+
+  .chain-val {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text);
+    text-align: right;
+  }
+
+  .diagram-panel { display:none; overflow:hidden; }
+
+  .link-diagram {
+    padding: 1.25rem 1.5rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .diagram-node {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 1rem;
+    min-height: 98px;
+  }
+
+  .diagram-node-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    margin-bottom: 0.35rem;
+  }
+
+  .diagram-node-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+  }
+
+  .diagram-node-sub {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .diagram-arrow {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    min-width: 90px;
+  }
+
+  .diagram-arrow strong {
+    color: var(--accent);
+    display: block;
+    margin-bottom: 0.1rem;
+  }
+
+  .placeholder {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 3rem 2rem;
+    border: 1px dashed var(--border2);
+    border-radius: 12px;
+  }
+
+  @media (max-width: 920px) {
+    .tab-layout { grid-template-columns: 1fr; }
+    .link-diagram {
+      grid-template-columns: 1fr;
+    }
+    .diagram-arrow {
+      min-width: 0;
+      padding: 0.25rem 0;
+    }
+  }
+
+  @media (max-width: 780px) {
+    header { padding: 1rem 1.5rem; }
+    main { padding: 1.5rem 1rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">&#9632; ReOrbit / Satcom Link Budget</div>
+  <div class="header-title">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">ready</span>
+  </div>
+</header>
+
+<main>
+  <div class="tabs-shell">
+    <div class="tabs-nav">
+      <button class="tab-btn active" data-tab="manual-tab">Value Input</button>
+      <button class="tab-btn" data-tab="equipment-tab">Equipment Input</button>
+    </div>
+
+    <section class="tab-panel active" id="manual-tab">
+      <div class="tab-layout">
+        <div class="form-col">
+          <div class="panel">
+            <div class="panel-title">// transmit</div>
+            <div class="field">
+              <label>Tx power</label>
+              <div class="input-row"><input type="number" id="tx_power" value="37"><span class="unit-badge">dBm</span></div>
+            </div>
+            <div class="field">
+              <label>Tx cable losses</label>
+              <div class="input-row"><input type="number" id="tx_losses" value="1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Tx antenna gain</label>
+              <div class="input-row"><input type="number" id="tx_gain" value="-1"><span class="unit-badge">dBi</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// path</div>
+            <div class="field">
+              <label>Carrier frequency</label>
+              <div class="input-row"><input type="number" id="freq" value="14000"><span class="unit-badge">MHz</span></div>
+            </div>
+            <div class="field">
+              <label>Slant range</label>
+              <div class="input-row"><input type="number" id="range" value="36000"><span class="unit-badge">km</span></div>
+            </div>
+            <div class="field">
+              <label>Polarization loss</label>
+              <div class="input-row"><input type="number" id="pol_loss" value="1"><span class="unit-badge">dB</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// receive</div>
+            <div class="field">
+              <label>Dish diameter</label>
+              <div class="input-row"><input type="number" id="dish_d" value="1.2" step="0.1"><span class="unit-badge">m</span></div>
+            </div>
+            <div class="field">
+              <label>Dish efficiency</label>
+              <div class="input-row"><input type="number" id="dish_eff" value="0.65" step="0.01"><span class="unit-badge">η</span></div>
+            </div>
+            <div class="field">
+              <label>Rx cable losses</label>
+              <div class="input-row"><input type="number" id="rx_losses" value="0.5" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Tracking loss</label>
+              <div class="input-row"><input type="number" id="track_loss" value="0"><span class="unit-badge">dB</span></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// link quality</div>
+            <div class="field">
+              <label>Rx noise figure</label>
+              <div class="input-row"><input type="number" id="nf" value="1" step="0.5"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Data rate</label>
+              <div class="input-row"><input type="number" id="data_rate" value="1000000"><span class="unit-badge">bps</span></div>
+            </div>
+            <div class="field">
+              <label>Required Eb/N0</label>
+              <div class="input-row"><input type="number" id="req_ebn0" value="8.6" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+          </div>
+
+          <button class="btn-calculate" id="calc-btn-manual" onclick="runCalculation('manual')">Calculate link budget</button>
+          <div class="error-msg" id="error-msg-manual"></div>
+        </div>
+
+        <div class="results-col" id="results-col-manual">
+          <div class="placeholder">Run a calculation from the Value Input tab to populate the satcom results below.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="equipment-tab">
+      <div class="tab-layout">
+        <div class="form-col">
+          <div class="panel">
+            <div class="panel-title">// satcom selections</div>
+            <div class="field">
+              <label>Band</label>
+              <div class="input-row">
+                <select id="band_select">
+                  <option value="ku">Ku band</option>
+                  <option value="ka">Ka band</option>
+                  <option value="c">C band</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Modem</label>
+              <div class="input-row">
+                <select id="modem_select">
+                  <option value="modem_a">Modem option 1</option>
+                  <option value="modem_b">Modem option 2</option>
+                  <option value="modem_c">Modem option 3</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Power supply / BUC</label>
+              <div class="input-row">
+                <select id="power_select">
+                  <option value="power_a">Power option 1</option>
+                  <option value="power_b">Power option 2</option>
+                  <option value="power_c">Power option 3</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Antenna</label>
+              <div class="input-row">
+                <select id="antenna_select">
+                  <option value="antenna_a">Antenna option 1</option>
+                  <option value="antenna_b">Antenna option 2</option>
+                  <option value="antenna_c">Antenna option 3</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Receiver / transceiver</label>
+              <div class="input-row">
+                <select id="receiver_select">
+                  <option value="sat_rx_a">Satellite receiver option 1</option>
+                  <option value="sat_rx_b">Satellite receiver option 2</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">// link setup</div>
+            <div class="field">
+              <label>Carrier frequency</label>
+              <div class="input-row"><input type="number" id="eq_freq" value="14000"><span class="unit-badge">MHz</span></div>
+            </div>
+            <div class="field">
+              <label>Slant range</label>
+              <div class="input-row"><input type="number" id="eq_range" value="36000"><span class="unit-badge">km</span></div>
+            </div>
+            <div class="field">
+              <label>Polarization loss</label>
+              <div class="input-row"><input type="number" id="eq_pol_loss" value="1"><span class="unit-badge">dB</span></div>
+            </div>
+            <div class="field">
+              <label>Data rate</label>
+              <div class="input-row"><input type="number" id="eq_data_rate" value="1000000"><span class="unit-badge">bps</span></div>
+            </div>
+            <div class="field">
+              <label>Required Eb/N0</label>
+              <div class="input-row"><input type="number" id="eq_req_ebn0" value="8.6" step="0.1"><span class="unit-badge">dB</span></div>
+            </div>
+          </div>
+
+          <button class="btn-calculate" id="calc-btn-equipment" onclick="runCalculation('equipment')">Calculate link budget</button>
+          <div class="error-msg" id="error-msg-equipment"></div>
+        </div>
+
+        <div class="results-col" id="results-col-equipment">
+          <div class="placeholder">Run a calculation from the Equipment Input tab to populate the satcom results below.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const API_URL = "https://28kekwlwke.execute-api.eu-central-1.amazonaws.com/calculate";
+
+  const EQUIPMENT_PRESETS = {
+    modem_a: { tx_power_dbm: 37, noise_figure_db: 1.0 },
+    modem_b: { tx_power_dbm: 39, noise_figure_db: 1.2 },
+    modem_c: { tx_power_dbm: 41, noise_figure_db: 1.5 },
+    power_a: { tx_losses_db: 1.0 },
+    power_b: { tx_losses_db: 0.8 },
+    power_c: { tx_losses_db: 0.6 },
+    antenna_a: { dish_diameter_m: 0.75, dish_efficiency: 0.60, rx_losses_db: 0.6 },
+    antenna_b: { dish_diameter_m: 1.2, dish_efficiency: 0.65, rx_losses_db: 0.5 },
+    antenna_c: { dish_diameter_m: 1.8, dish_efficiency: 0.68, rx_losses_db: 0.4 },
+    sat_rx_a: { tx_antenna_gain_dbi: -1, tracking_loss_db: 0.2 },
+    sat_rx_b: { tx_antenna_gain_dbi: 0, tracking_loss_db: 0.1 }
+  };
+
+  function val(id) {
+    return parseFloat(document.getElementById(id).value) || 0;
+  }
+
+  function setStatus(state, text) {
+    const dot = document.getElementById('status-dot');
+    const label = document.getElementById('status-text');
+    dot.className = 'status-dot ' + state;
+    label.textContent = text;
+  }
+
+  function setupTabs() {
+    const buttons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+  }
+
+  function buildManualPayload() {
+    return {
+      tx_power_dbm: val('tx_power'),
+      tx_losses_db: val('tx_losses'),
+      tx_antenna_gain_dbi: val('tx_gain'),
+      frequency_mhz: val('freq'),
+      range_km: val('range'),
+      polarization_loss_db: val('pol_loss'),
+      dish_diameter_m: val('dish_d'),
+      dish_efficiency: val('dish_eff'),
+      rx_losses_db: val('rx_losses'),
+      tracking_loss_db: val('track_loss'),
+      noise_figure_db: val('nf'),
+      data_rate_bps: val('data_rate'),
+      required_eb_n0_db: val('req_ebn0')
+    };
+  }
+
+  function buildEquipmentPayload() {
+    const modem = EQUIPMENT_PRESETS[document.getElementById('modem_select').value] || {};
+    const power = EQUIPMENT_PRESETS[document.getElementById('power_select').value] || {};
+    const antenna = EQUIPMENT_PRESETS[document.getElementById('antenna_select').value] || {};
+    const receiver = EQUIPMENT_PRESETS[document.getElementById('receiver_select').value] || {};
+
+    return {
+      tx_power_dbm: modem.tx_power_dbm ?? 37,
+      tx_losses_db: power.tx_losses_db ?? 1,
+      tx_antenna_gain_dbi: receiver.tx_antenna_gain_dbi ?? -1,
+      frequency_mhz: val('eq_freq'),
+      range_km: val('eq_range'),
+      polarization_loss_db: val('eq_pol_loss'),
+      dish_diameter_m: antenna.dish_diameter_m ?? 1.2,
+      dish_efficiency: antenna.dish_efficiency ?? 0.65,
+      rx_losses_db: antenna.rx_losses_db ?? 0.5,
+      tracking_loss_db: receiver.tracking_loss_db ?? 0.1,
+      noise_figure_db: modem.noise_figure_db ?? 1,
+      data_rate_bps: val('eq_data_rate'),
+      required_eb_n0_db: val('eq_req_ebn0')
+    };
+  }
+
+  async function runCalculation(mode) {
+    const btn = document.getElementById(`calc-btn-${mode}`);
+    const errEl = document.getElementById(`error-msg-${mode}`);
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Calculating...';
+    setStatus('loading', 'calling lambda...');
+
+    const payload = mode === 'equipment' ? buildEquipmentPayload() : buildManualPayload();
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      renderResults(mode, data);
+      setStatus('ready', 'link calculated');
+    } catch (err) {
+      errEl.textContent = 'Error: ' + err.message;
+      errEl.style.display = 'block';
+      setStatus('error', 'request failed');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Calculate link budget';
+    }
+  }
+
+  function renderResults(mode, d) {
+    const container = document.getElementById(`results-col-${mode}`);
+    const closes = d.link_closes;
+    const margin = d.link_margin_db;
+
+    container.innerHTML = `
+      <div class="verdict-card ${closes ? 'ok' : 'fail'}">
+        <div class="verdict-label">link margin</div>
+        <div class="verdict-status">${closes ? 'Link closes' : 'Link fails'}</div>
+        <div class="verdict-margin">${margin > 0 ? '+' : ''}${margin.toFixed(2)} dB</div>
+        <div class="verdict-sub">${closes ? 'Positive margin, the link is viable.' : 'Negative margin, the link will not close.'}</div>
+      </div>
+
+      <div class="metrics-grid" style="display:grid;">
+        <div class="metric">
+          <div class="metric-label">EIRP</div>
+          <div class="metric-value">${d.eirp_dbm.toFixed(2)}<span class="metric-unit">dBm</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Rx signal power</div>
+          <div class="metric-value">${d.rx_signal_power_dbm.toFixed(2)}<span class="metric-unit">dBm</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Rx antenna gain</div>
+          <div class="metric-value">${d.rx_antenna_gain_dbi.toFixed(2)}<span class="metric-unit">dBi</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Beamwidth</div>
+          <div class="metric-value">${d.beamwidth_deg.toFixed(2)}<span class="metric-unit">deg</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Noise temperature</div>
+          <div class="metric-value">${d.noise_temp_k.toFixed(1)}<span class="metric-unit">K</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">G/T</div>
+          <div class="metric-value">${d.g_over_t_db.toFixed(2)}<span class="metric-unit">dB/K</span></div>
+        </div>
+      </div>
+
+      <div class="chain-panel" style="display:block;">
+        <div class="panel-title">// signal chain</div>
+        <div class="chain-row"><span class="chain-name">Free space path loss</span><span class="chain-val">${d.fspl_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Total path loss</span><span class="chain-val">${d.total_path_loss_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Wavelength</span><span class="chain-val">${d.wavelength_m.toFixed(4)} m</span></div>
+        <div class="chain-row"><span class="chain-name">C/kT</span><span class="chain-val">${d.c_kt_db_hz.toFixed(2)} dB/Hz</span></div>
+        <div class="chain-row"><span class="chain-name">Data rate</span><span class="chain-val">${d.data_rate_db_hz.toFixed(2)} dB-Hz</span></div>
+        <div class="chain-row"><span class="chain-name">Eb/N0 achieved</span><span class="chain-val">${d.eb_n0_achieved_db.toFixed(2)} dB</span></div>
+        <div class="chain-row"><span class="chain-name">Eb/N0 required</span><span class="chain-val">${d.required_eb_n0_db.toFixed(2)} dB</span></div>
+      </div>
+
+    `;
+  }
+
+  setupTabs();
+</script>
+</body>
+</html>
